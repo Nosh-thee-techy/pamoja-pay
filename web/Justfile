@@ -1,0 +1,16 @@
+# Mshahara web app. Tests do not need the API.
+
+build:
+    npm install --no-fund --no-audit --loglevel=error
+    npm run build
+
+test:
+    npm install --no-fund --no-audit --loglevel=error
+    npm run test
+
+clean:
+    npm run clean
+
+dev:
+    npm install --no-fund --no-audit --loglevel=error
+    npm run dev
