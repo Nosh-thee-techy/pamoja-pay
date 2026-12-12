@@ -46,9 +46,19 @@ Live run of `backend/test/llm-live.test.ts` on 12 Dec 2026, 30 messages, 38.8s:
 
 The first live attempt returned a question for every message because the provider rejected the default token budget (HTTP 402). That run is not the result above. The second run, with the output capped, is.
 
-## Stage 5 — Fly
+## Stage 5 — Fly — deployed
 
-Not started. Stage 2 and stage 3 are still blocked, so there is no preprod script address to put in the deployed service.
+`https://mshahara.fly.dev` from `bc07a02`, with the region set in `a18d968`. One shared-cpu-1x machine, 256 MB, region `lhr`. Postgres app `mshahara-db`. Migrations ran as the release command and completed. `NODE_ENV=production`, `CARDANO_NETWORK=preprod`, `CLOCK=production`. The image is built from the repo root. Env files were not in the build context. A new `JWT_SECRET` and the model key are Fly secrets, not in git. No recovery words were uploaded.
+
+Checked against the live process:
+
+- `GET /health` returned 200 `{"status":"ok"}`.
+- Sign-in with a throwaway testnet key returned 200 and a `mshahara_session` cookie.
+- `GET /links/<slug>/quote?amount=1000` returned 200 with fee 5, payer total 1005, needs 500, wants 300, savings 200.
+
+## Still blocked
+
+Stage 2 needs `off-chain/.env.local` (`FEE_ADDRESS`, `ADMIN`, `DEMETER_API_KEY`, `MNEMONIC`). Stage 3 needs the script addresses from that deploy. Docker's engine returned HTTP 500, so the devnet integration test has not run.
 
 ## Stage 6 — frontend
 
