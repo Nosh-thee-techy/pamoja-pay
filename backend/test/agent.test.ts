@@ -155,7 +155,52 @@ test("insight numbers come from the stored totals, not the model sentence", asyn
   expect(response.json().changes).toEqual([
     { category: "rent", amount: "150", previous: "100", delta: "50" },
   ]);
-  expect(response.json().summary).toContain("999999");
+  expect(response.json().summary).toBe("rent 50");
+  expect(response.json().summary).not.toContain("999999");
+});
+
+test("a huge amount is rejected", async () => {
+  const business = await account("business", "Shop Three");
+  const worker = await account("earner", "Asha");
+  await app.inject({
+    method: "POST",
+    url: "/workers",
+    headers: { cookie: business.cookie },
+    payload: { worker_id: worker.id },
+  });
+  drafted = [{ workerId: worker.id, amount: 10_000_000_001n }];
+  const response = await app.inject({
+    method: "POST",
+    url: "/agent/draft",
+    headers: { cookie: business.cookie },
+    payload: { message: "pay Asha" },
+  });
+  expect(response.statusCode).toBe(400);
+});
+
+test("category rules are visible only to their owner", async () => {
+  const person = await account("earner", "Rules");
+  const other = await account("earner", "Other Rules");
+  const saved = await app.inject({
+    method: "PUT",
+    url: "/insights/rules",
+    headers: { cookie: person.cookie },
+    payload: { merchant: "Naivas", category: "food" },
+  });
+  expect(saved.statusCode).toBe(200);
+  const own = await app.inject({
+    method: "GET",
+    url: "/insights/rules",
+    headers: { cookie: person.cookie },
+  });
+  expect(own.statusCode).toBe(200);
+  expect(own.json().rules).toEqual([{ merchant: "Naivas", category: "food" }]);
+  const hidden = await app.inject({
+    method: "GET",
+    url: "/insights/rules",
+    headers: { cookie: other.cookie },
+  });
+  expect(hidden.json().rules).toEqual([]);
 });
 
 test("the M-Pesa simulation is disabled unless the flag is on", async () => {

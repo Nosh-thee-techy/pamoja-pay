@@ -8,6 +8,7 @@ const schema = z.object({
   JWT_SECRET: z.string().min(1).optional(),
   DEMETER_API_KEY: z.string().min(1).optional(),
   LLM_API_KEY: z.string().min(1).optional(),
+  LLM_MODEL: z.string().min(1).optional(),
   WEB_ORIGIN: z.string().min(1).optional(),
   PORT: z.coerce.number().int().positive().default(3000),
   // Demo clock unless this is explicitly production. Fee stays inside 0..100.
@@ -30,6 +31,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
     JWT_SECRET: blankToUndefined(env.JWT_SECRET),
     DEMETER_API_KEY: blankToUndefined(env.DEMETER_API_KEY),
     LLM_API_KEY: blankToUndefined(env.LLM_API_KEY),
+    LLM_MODEL: blankToUndefined(env.LLM_MODEL),
     WEB_ORIGIN: blankToUndefined(env.WEB_ORIGIN),
     PORT: env.PORT === undefined || env.PORT.trim() === "" ? undefined : env.PORT,
     CLOCK: blankToUndefined(env.CLOCK),

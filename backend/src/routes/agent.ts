@@ -5,6 +5,7 @@ import { requireBusiness, requireUser } from "../auth/session.js";
 import type { Db } from "../db/index.js";
 import { asBigint, HttpError, money, parseBody } from "../http.js";
 import { nairobiMonth } from "../services/clock.js";
+import { DRAFT_CAP, groundSentence } from "../services/llm.js";
 import type { DraftItem, Runtime } from "../services/runtime.js";
 
 const workerBody = z.object({ worker_id: z.string().uuid() }).strict();
@@ -143,6 +144,14 @@ export function registerAgent(app: FastifyInstance, db: Db, runtime: Runtime) {
     return { merchant: body.merchant, category: body.category };
   });
 
+  app.get("/insights/rules", { preHandler: user }, async (request) => {
+    const rows = await db.query<{ merchant: string; category: string }>(
+      `SELECT merchant, category FROM category_rules WHERE user_id = $1 ORDER BY merchant`,
+      [request.user!.id],
+    );
+    return { rules: rows.rows };
+  });
+
   app.get("/insights", { preHandler: user }, async (request) => {
     const rows = await db.query<{ month: string; category: string; amount: string | number | bigint }>(
       `SELECT month, category, amount FROM monthly_totals WHERE user_id = $1 ORDER BY month`,
@@ -159,9 +168,8 @@ export function registerAgent(app: FastifyInstance, db: Db, runtime: Runtime) {
     const previous = months.length >= 2 ? months[months.length - 2]! : null;
     const changes = diffMonths(byMonth.get(latest), previous ? byMonth.get(previous) : undefined);
     // The sentence may be phrased by the model. The numbers above it are not.
-    const words = await runtime.llm.describeChanges(
-      changes.map((change) => `${change.category} ${change.delta}`).join("; ") || "no totals yet",
-    );
+    const facts = changes.map((change) => `${change.category} ${change.delta}`).join("; ") || "no totals yet";
+    const words = groundSentence(await runtime.llm.describeChanges(facts), facts);
     return { month: latest, previous, changes, summary: words };
   });
 
@@ -226,6 +234,7 @@ function checkedItems(items: DraftItem[], allowed: Set<string>): DraftItem[] {
   if (items.length === 0) throw new HttpError(400, "The draft has no payments");
   for (const item of items) {
     if (item.amount <= 0n) throw new HttpError(400, "Amount must be greater than 0");
+    if (item.amount > DRAFT_CAP) throw new HttpError(400, "Amount is too large");
     // A name in the prompt cannot introduce a worker who was not saved.
     if (!allowed.has(item.workerId)) throw new HttpError(400, "Unknown worker");
   }

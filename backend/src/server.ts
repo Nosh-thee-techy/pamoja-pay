@@ -1,6 +1,7 @@
 import { buildApp } from "./app.js";
 import { loadConfig } from "./config/env.js";
 import { createPgDb } from "./db/pg.js";
+import { openRouterLlm } from "./services/llm.js";
 
 const config = loadConfig(process.env);
 if (!config.DATABASE_URL) {
@@ -20,6 +21,10 @@ const app = buildApp({
     clock: config.CLOCK,
     simEnabled: config.SIM_ENABLED === "true",
     network: config.CARDANO_NETWORK,
+    // No key: defaultRuntime keeps the local fallback, which only asks a question.
+    ...(config.LLM_API_KEY
+      ? { llm: openRouterLlm({ apiKey: config.LLM_API_KEY, model: config.LLM_MODEL ?? "openai/gpt-4o-mini" }) }
+      : {}),
   },
 });
 
