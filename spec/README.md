@@ -21,5 +21,7 @@ against: if the code and the spec disagree, one of them is wrong.
 
 ## Documents
 
-- [`giftcard.md`](giftcard.md): the gift-card example protocol shipped with the
-  generated project. Replace it with your own protocol's spec.
+- [`mshahara.md`](mshahara.md): the Mshahara pay-link protocol. This is the
+  spec the rest of the project is built from.
+- [`giftcard.md`](giftcard.md): the gift-card example shipped with the
+  generated project. It stays until the Mshahara validators replace it.
