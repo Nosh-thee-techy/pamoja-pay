@@ -10,6 +10,7 @@ pamoja-pay/
 ├── AGENTS.md                   # Guidance for AI coding agents (CLAUDE.md imports it)
 ├── on-chain/                   # Aiken
 ├── off-chain/                  # MeshJS (TypeScript)
+├── backend/                    # Fastify API (TypeScript, PostgreSQL)
 ├── devnet/                     # Yaci DevKit (TypeScript)
 ├── blueprint/                  # CIP-57 Plutus blueprint (drop or build plutus.json here)
 ├── spec/                       # Protocol specification (plain Markdown)
@@ -37,6 +38,15 @@ The `on-chain/` directory contains the smart contract logic written in Aiken.
 ```bash
 just build-on-chain
 just test-on-chain
+```
+
+## Backend: Fastify
+
+`backend/` is the Mshahara API. Tests use an in-process database, so they do not need PostgreSQL. Secrets belong in `backend/.env` (gitignored); `backend/.env.example` lists the keys.
+
+```bash
+just build-backend
+just test-backend
 ```
 
 ## Off-chain: MeshJS
