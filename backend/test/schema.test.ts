@@ -38,6 +38,7 @@ test("migration creates every Mshahara table", async () => {
     "payout_batches",
     "payout_items",
     "plans",
+    "saved_workers",
     "users",
   ]);
 });
