@@ -1,0 +1,16 @@
+# Mshahara API. `test` uses an in-process database, so it does not need Postgres.
+
+build:
+    npm install --no-fund --no-audit --loglevel=error
+    npm run build
+
+test:
+    npm install --no-fund --no-audit --loglevel=error
+    npm run test
+
+clean:
+    npm run clean
+
+dev:
+    npm install --no-fund --no-audit --loglevel=error
+    npm run dev
