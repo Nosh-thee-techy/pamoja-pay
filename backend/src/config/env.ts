@@ -10,6 +10,11 @@ const schema = z.object({
   LLM_API_KEY: z.string().min(1).optional(),
   WEB_ORIGIN: z.string().min(1).optional(),
   PORT: z.coerce.number().int().positive().default(3000),
+  // Demo clock unless this is explicitly production. Fee stays inside 0..100.
+  CLOCK: z.enum(["demo", "production"]).default("demo"),
+  FEE_BPS: z.coerce.number().int().min(0).max(100).default(50),
+  CARDANO_NETWORK: z.string().min(1).default("preprod"),
+  SIM_ENABLED: z.enum(["true", "false"]).optional(),
 });
 
 export type AppConfig = z.infer<typeof schema>;
@@ -27,5 +32,9 @@ export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
     LLM_API_KEY: blankToUndefined(env.LLM_API_KEY),
     WEB_ORIGIN: blankToUndefined(env.WEB_ORIGIN),
     PORT: env.PORT === undefined || env.PORT.trim() === "" ? undefined : env.PORT,
+    CLOCK: blankToUndefined(env.CLOCK),
+    FEE_BPS: blankToUndefined(env.FEE_BPS),
+    CARDANO_NETWORK: blankToUndefined(env.CARDANO_NETWORK),
+    SIM_ENABLED: blankToUndefined(env.SIM_ENABLED),
   });
 }
