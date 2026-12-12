@@ -141,6 +141,11 @@ output index as an 8-byte big-endian integer. That input can be spent only
 once, so the name is unique. Exactly one NFT is minted, and only by spending
 that input.
 
+The spend script is not parameterised. It recognises the plan NFT as the single
+non-ADA token on the UTxO. The mint policy is parameterised by that script's
+hash. Parameterising each by the other would be a circle, and no address
+could be calculated.
+
 The owner may:
 
 - **Update** the plan. The continuing output stays at the same script

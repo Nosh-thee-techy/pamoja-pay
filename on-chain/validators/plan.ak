@@ -2,7 +2,8 @@ use aiken/collection/dict
 use aiken/collection/list
 use aiken/crypto.{VerificationKeyHash}
 use cardano/assets.{
-  AssetName, PolicyId, add, from_asset, from_lovelace, quantity_of, tokens,
+  AssetName, Assets, PolicyId, ada_policy_id, add, from_asset, from_lovelace,
+  policies, quantity_of, tokens,
 }
 use cardano/transaction.{
   InlineDatum, Input, Output, OutputReference, Transaction, placeholder,
@@ -66,8 +67,22 @@ validator plan_nft(plan_script: ByteArray) {
   }
 }
 
+/// The one non-ADA token on a plan output. The policy id is read from the
+/// UTxO rather than passed as a parameter: the mint policy is parameterised by
+/// this script's hash, so a policy parameter here would be a circle and no
+/// script address could be computed.
+fn plan_nft_of(value: Assets) -> (PolicyId, AssetName) {
+  expect [policy] =
+    list.filter(policies(value), fn(policy) { policy != ada_policy_id })
+  expect [Pair(name, qty)] =
+    tokens(value, policy) |> dict.to_pairs()
+  // A second token, or a quantity other than one, is not this plan's NFT.
+  expect qty == 1
+  (policy, name)
+}
+
 /// Update or close a plan. Paying does not spend this UTxO.
-validator plan(plan_policy: PolicyId) {
+validator plan {
   spend(
     datum: Option<PlanDatum>,
     redeemer: PlanAction,
@@ -81,10 +96,7 @@ validator plan(plan_policy: PolicyId) {
     // `current` is the datum. The validator itself is also named `plan`, and
     // `plan.owner` would be read as a handler, not a field.
     expect list.has(tx.extra_signatories, current.owner)
-    expect [Pair(name, qty)] =
-      tokens(own.output.value, plan_policy) |> dict.to_pairs()
-    // A UTxO at this address without the plan NFT is not a plan.
-    expect qty == 1
+    let (policy, name) = plan_nft_of(own.output.value)
     when redeemer is {
       Update -> {
         // One continuing output, same script address, so the plan cannot be
@@ -95,18 +107,19 @@ validator plan(plan_policy: PolicyId) {
           })
         expect InlineDatum(raw) = next.datum
         expect next_plan: PlanDatum = raw
-        // Owner is fixed. Percentages, dates, and the goal may change.
+        // Owner is fixed. The same NFT must continue, so an update cannot
+        // swap in a different token. Percentages, dates, and the goal may change.
         next_plan.owner == current.owner && valid_plan(next_plan) && clean_value(
           next.value,
-          plan_policy,
+          policy,
           name
-        ) && quantity_of(next.value, plan_policy, name) == 1 && next.reference_script == None
+        ) && quantity_of(next.value, policy, name) == 1 && next.reference_script == None
       }
       Close -> {
         // The NFT is burned and nothing at this address continues, so the
         // plan cannot be closed and also left in place.
         expect [Pair(burn_name, burn_qty)] =
-          tokens(tx.mint, plan_policy) |> dict.to_pairs()
+          tokens(tx.mint, policy) |> dict.to_pairs()
         burn_name == name && burn_qty == -1 && list.length(
           list.filter(tx.outputs, fn(output) {
             output.address == own.output.address
@@ -221,7 +234,7 @@ test success_update_keeps_owner() {
       extra_signatories: [owner()],
       outputs: [locked_output(next, policy(), name)],
     }
-  plan.spend(policy(), Some(sample_plan()), Update, own.output_reference, tx)
+  plan.spend(Some(sample_plan()), Update, own.output_reference, tx)
 }
 
 test fail_update_changes_owner() fail {
@@ -239,7 +252,7 @@ test fail_update_changes_owner() fail {
       extra_signatories: [owner()],
       outputs: [locked_output(next, policy(), name)],
     }
-  plan.spend(policy(), Some(sample_plan()), Update, own.output_reference, tx)
+  plan.spend(Some(sample_plan()), Update, own.output_reference, tx)
 }
 
 test fail_update_without_signature() fail {
@@ -251,7 +264,7 @@ test fail_update_without_signature() fail {
       inputs: [own],
       outputs: [locked_output(sample_plan(), policy(), name)],
     }
-  plan.spend(policy(), Some(sample_plan()), Update, own.output_reference, tx)
+  plan.spend(Some(sample_plan()), Update, own.output_reference, tx)
 }
 
 test success_close() {
@@ -264,7 +277,7 @@ test success_close() {
       extra_signatories: [owner()],
       mint: from_asset(policy(), name, -1),
     }
-  plan.spend(policy(), Some(sample_plan()), Close, own.output_reference, tx)
+  plan.spend(Some(sample_plan()), Close, own.output_reference, tx)
 }
 
 fn policy() -> PolicyId {
