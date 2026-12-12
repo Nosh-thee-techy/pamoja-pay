@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Db } from "./index.js";
 
@@ -29,10 +29,15 @@ export function splitSql(sql: string): string[] {
 }
 
 export async function migrate(db: Db): Promise<void> {
+  await db.query("CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY)");
   for (const file of migrationFiles()) {
+    const name = basename(file);
+    const done = await db.query<{ name: string }>("SELECT name FROM schema_migrations WHERE name = $1", [name]);
+    if (done.rows.length > 0) continue;
     const sql = readFileSync(file, "utf8");
     for (const statement of splitSql(sql)) {
       await db.query(statement);
     }
+    await db.query("INSERT INTO schema_migrations (name) VALUES ($1)", [name]);
   }
 }

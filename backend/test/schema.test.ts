@@ -39,8 +39,15 @@ test("migration creates every Mshahara table", async () => {
     "payout_items",
     "plans",
     "saved_workers",
+    "schema_migrations",
     "users",
   ]);
+});
+
+test("a second migrate does not apply the schema again", async () => {
+  await migrate(db);
+  const rows = await db.query<{ name: string }>("SELECT name FROM schema_migrations");
+  expect(rows.rows.map((row) => row.name).sort()).toEqual(["001_init.sql", "002_links_and_workers.sql"]);
 });
 
 test("a plan whose shares do not sum to 10000 is rejected", async () => {
