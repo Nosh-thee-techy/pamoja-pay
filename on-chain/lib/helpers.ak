@@ -4,7 +4,7 @@ use cardano/transaction.{
   InlineDatum, Input, NoDatum, Output, OutputReference, Transaction,
 }
 use contracts_library/settings/types.{SettingsDatum}
-use protocol_settings.{ProtocolSettings}
+use protocol_settings.{MshaharaParams, ProtocolSettings}
 
 pub const test_token_name = "hello world"
 
@@ -29,7 +29,7 @@ pub fn mock_input(output_reference: OutputReference) -> Input {
     output: Output {
       // A minimal payment address backed by a dummy verification-key hash.
       address: address.from_verification_key(
-        #"00000000000000000000000000000000000000000000000000000000",
+        #"00000000000000000000000000000000000000000000000000000000"
       ),
       value: zero,
       datum: NoDatum,
@@ -41,7 +41,11 @@ pub fn mock_input(output_reference: OutputReference) -> Input {
 /// The Settings UTxO as a reference input: the settings NFT plus ADA, with
 /// `pause_protocol` as the current value.
 pub fn mock_settings_input(pause_protocol: Bool) -> Input {
-  let current: Data = ProtocolSettings { pause_protocol }
+  // Wrapped so the on-chain reader and this fixture agree with settings_typed.
+  let current: Data =
+    ProtocolSettings {
+      params: MshaharaParams { pause_protocol, fee_bps: 50 },
+    }
   Input {
     output_reference: mock_output_reference(9),
     output: Output {

@@ -67,13 +67,13 @@ validator redeem(
   token_name: ByteArray,
   policy_id: ByteArray,
   settings_policy: PolicyId,
-  settings_token_name: AssetName,
+  settings_token_name: AssetName
 ) {
   spend(
     _datum: Option<Data>,
     _redeemer: Data,
     _input: OutputReference,
-    tx: Transaction,
+    tx: Transaction
   ) {
     let settings =
       protocol_settings.read(tx, settings_policy, settings_token_name)
@@ -87,7 +87,7 @@ validator redeem(
         |> dict.to_pairs()
     // Check the protocol is live and we're burning only one token of name
     // `token_name`.
-    !settings.pause_protocol && amount == -1 && asset_name == token_name
+    !settings.params.pause_protocol && amount == -1 && asset_name == token_name
   }
 
   else(_) {
@@ -114,7 +114,7 @@ fn run_redeem(tx: Transaction) -> Bool {
     None,
     "",
     mock_output_reference(0),
-    tx,
+    tx
   )
 }
 
@@ -158,7 +158,7 @@ test success_burn_and_redeem_when_live() {
     mock_output_reference(0),
     Burn,
     test_policy_id,
-    tx,
+    tx
   ) && run_redeem(tx)
 }
 
