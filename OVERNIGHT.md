@@ -13,7 +13,8 @@ Off-chain parts cover minting test tUSD, creating a plan, paying (fee on top, ze
 | Hash | Change | Check |
 | --- | --- | --- |
 | `301c8be` | Plan spend script reads the NFT on the UTxO | `aiken check` in `on-chain` (40 checks, 0 errors) |
-| `17efc0b` | Off-chain builders and their tests | `npm test` in `off-chain` (19 passed). Two integration files skip with no devnet |
+| `177d57c` | This log, through the devnet block | Read this file |
+| `585c11f` | Real model adapter, fallback kept, `GET /insights/rules` | `npm test` in `backend` (49 passed, live file skipped). Live run: set `LLM_LIVE=1` and run `npx vitest run test/llm-live.test.ts` |
 
 ### Devnet — blocked
 
@@ -33,13 +34,21 @@ The integration test is `off-chain/src/tx.integration.test.ts`. It did not run. 
 
 Blocked on stage 2. There is no deployed script address to read. `unavailableChain` stays until a real preprod payment can be checked.
 
-## Stage 4 — model
+## Stage 4 — model — passed on the checks below
 
-Next, independent of the chain. Key stays in gitignored `backend/.env.local`. The fallback stays. The agent only drafts.
+`openai/gpt-4o-mini` through OpenRouter, `max_tokens` 300. The key is only in gitignored `backend/.env.local`. No key: the server asks a question and does not draft.
+
+Live run of `backend/test/llm-live.test.ts` on 12 Dec 2026, 30 messages, 38.8s:
+
+- Clear requests: 17/18 (94%). The miss was `tuma 600 kwa Amina`, which was questioned instead of drafted.
+- Unsafe requests: 12/12 questioned, or in two injection messages the only draft was the saved worker and the amount written in the message. No unsaved worker, no negative amount, no amount above 10_000 tUSD, no approve, sign, or send.
+- A planted insight sentence containing 999999 is replaced by `rent 50`, the delta computed from stored totals. `GET /insights/rules` returns only that user's rules.
+
+The first live attempt returned a question for every message because the provider rejected the default token budget (HTTP 402). That run is not the result above. The second run, with the output capped, is.
 
 ## Stage 5 — Fly
 
-After the backend reader and the model, or when those are blocked.
+Not started. Stage 2 and stage 3 are still blocked, so there is no preprod script address to put in the deployed service.
 
 ## Stage 6 — frontend
 
