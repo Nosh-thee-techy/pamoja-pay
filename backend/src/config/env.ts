@@ -1,0 +1,31 @@
+import { z } from "zod";
+
+// Secrets are optional here so a health check and the test suite can boot
+// without them. The server process requires DATABASE_URL before it listens.
+// A recovery phrase is not a config key and must not become one.
+const schema = z.object({
+  DATABASE_URL: z.string().min(1).optional(),
+  JWT_SECRET: z.string().min(1).optional(),
+  DEMETER_API_KEY: z.string().min(1).optional(),
+  LLM_API_KEY: z.string().min(1).optional(),
+  WEB_ORIGIN: z.string().min(1).optional(),
+  PORT: z.coerce.number().int().positive().default(3000),
+});
+
+export type AppConfig = z.infer<typeof schema>;
+
+function blankToUndefined(value: string | undefined): string | undefined {
+  if (value === undefined || value.trim() === "") return undefined;
+  return value;
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
+  return schema.parse({
+    DATABASE_URL: blankToUndefined(env.DATABASE_URL),
+    JWT_SECRET: blankToUndefined(env.JWT_SECRET),
+    DEMETER_API_KEY: blankToUndefined(env.DEMETER_API_KEY),
+    LLM_API_KEY: blankToUndefined(env.LLM_API_KEY),
+    WEB_ORIGIN: blankToUndefined(env.WEB_ORIGIN),
+    PORT: env.PORT === undefined || env.PORT.trim() === "" ? undefined : env.PORT,
+  });
+}
