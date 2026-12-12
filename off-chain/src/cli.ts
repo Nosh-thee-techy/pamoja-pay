@@ -57,10 +57,12 @@ async function printStatus(): Promise<void> {
   const { settings } = await createGiftCardContractFromEnv({ env: env.env, deployment });
   try {
     const state = await settings.read();
-    console.log(`Settings: pause_protocol = ${state.paused}`);
+    console.log(`Settings: pause_protocol = ${state.paused}, fee_bps = ${state.feeBps}`);
     if (state.pending) {
       const at = new Date(state.pending.applyAfter).toISOString();
-      console.log(`  pending: pause_protocol = ${state.pending.paused} (apply after ${at})`);
+      console.log(
+        `  pending: pause_protocol = ${state.pending.paused}, fee_bps = ${state.pending.feeBps} (apply after ${at})`,
+      );
     }
   } catch (err) {
     console.log(err instanceof Error ? err.message : String(err));

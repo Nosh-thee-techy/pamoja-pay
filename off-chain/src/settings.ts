@@ -33,12 +33,14 @@ import { findSettingsUtxo, type GiftCardProvider, type SettingsRef } from "./con
 // (../on-chain/aiken.toml). Bump the two together.
 //
 // The protocol's Settings instance, driven through @contracts-library/meshjs
-// (beta). It holds one value, `{ pause_protocol: Bool }`, that the gift card's
-// `redeem` validator reads. Changing it takes two transactions: `propose` writes
-// the new value as pending, and `apply` makes it current once `applyDelay` ms
-// have passed since the proposal's validity window closed. The library gives
-// each transaction as Mesh `TxBuilder` parts; this module builds them, the same
-// way ./contract.ts builds the gift-card transactions.
+// (beta). It holds `{ params: { pause_protocol, fee_bps } }`, wrapped so the
+// value is still `Constr(0, [_])`, the only shape `settings_typed` accepts.
+// The gift card and the split policy both read it. Changing it takes two
+// transactions: `propose` writes the new value as pending, and `apply` makes
+// it current once `applyDelay` ms have passed since the proposal's validity
+// window closed. The library gives each transaction as Mesh `TxBuilder` parts;
+// this module builds them, the same way ./contract.ts builds the gift-card
+// transactions.
 //
 // Like ./contract.ts, this module has no Node-only dependencies.
 
@@ -71,10 +73,11 @@ export type SettingsDeployment = {
   applyDelay: number;
 };
 
-/** The current value and any pending proposal. */
+/** The current value and any pending proposal. `feeBps` is parts per 10_000. */
 export type SettingsState = {
   paused: boolean;
-  pending: { paused: boolean; applyAfter: number } | null;
+  feeBps: number;
+  pending: { paused: boolean; feeBps: number; applyAfter: number } | null;
 };
 
 /** The contracts-library parameters of a deployment. */
@@ -111,11 +114,14 @@ export function settingsRefFor(
 }
 
 /**
- * `ProtocolSettings { pause_protocol }` as Plutus data: `Constr 0 [Bool]`,
- * where `False` is `Constr 0 []` and `True` is `Constr 1 []`.
+ * `ProtocolSettings { params: MshaharaParams { pause_protocol, fee_bps } }`
+ * as Plutus data: `Constr 0 [ Constr 0 [Bool, Int] ]`. `False` is `Constr 0 []`
+ * and `True` is `Constr 1 []`. The outer constructor has one field so
+ * `settings_typed` accepts it. A pause proposal must pass the current fee,
+ * or the apply would reset the rate.
  */
-export function protocolSettingsData(paused: boolean): Data {
-  return mConStr0([paused ? mConStr1([]) : mConStr0([])]);
+export function protocolSettingsData(paused: boolean, feeBps: number): Data {
+  return mConStr0([mConStr0([paused ? mConStr1([]) : mConStr0([]), feeBps])]);
 }
 
 type PlutusJson = {
@@ -133,12 +139,19 @@ function constrIndex(value: PlutusJson | undefined): number | null {
   return typeof index === "number" || typeof index === "bigint" ? Number(index) : null;
 }
 
-function decodePaused(value: PlutusJson | undefined): boolean {
-  const flag = constrIndex(value?.fields?.[0]);
-  if (constrIndex(value) !== 0 || (flag !== 0 && flag !== 1)) {
+function decodeParams(value: PlutusJson | undefined): { paused: boolean; feeBps: number } {
+  const params = value?.fields?.[0];
+  const flag = constrIndex(params?.fields?.[0]);
+  const fee = params?.fields?.[1]?.int;
+  if (
+    constrIndex(value) !== 0 ||
+    constrIndex(params) !== 0 ||
+    (flag !== 0 && flag !== 1) ||
+    fee === undefined
+  ) {
     throw new Error("Settings value is not a ProtocolSettings record");
   }
-  return flag === 1;
+  return { paused: flag === 1, feeBps: Number(fee) };
 }
 
 /** Plutus `Option`: `Constr 0 [x]` is Some(x), `Constr 1 []` is None. */
@@ -153,18 +166,18 @@ export function decodeSettings(datumCbor: string): {
 } {
   const json = deserializeDatum<PlutusJson>(datumCbor);
   const [current, next, nextApply] = json.fields ?? [];
-  const paused = decodePaused(current);
+  const decoded = decodeParams(current);
   const nextValue = decodeOption(next);
   const nextApplyValue = decodeOption(nextApply);
   const pending =
     nextValue && nextApplyValue?.int !== undefined
-      ? { paused: decodePaused(nextValue), applyAfter: Number(nextApplyValue.int) }
+      ? { ...decodeParams(nextValue), applyAfter: Number(nextApplyValue.int) }
       : null;
   return {
-    state: { paused, pending },
+    state: { ...decoded, pending },
     datum: {
-      current: protocolSettingsData(paused),
-      next: pending ? protocolSettingsData(pending.paused) : null,
+      current: protocolSettingsData(decoded.paused, decoded.feeBps),
+      next: pending ? protocolSettingsData(pending.paused, pending.feeBps) : null,
       nextApply: pending ? pending.applyAfter : null,
     },
   };
@@ -201,7 +214,7 @@ export type SettingsInput = {
  * deployment to persist once it is submitted.
  */
 export async function launchSettings(
-  input: SettingsInput & { applyDelay?: number; paused?: boolean },
+  input: SettingsInput & { applyDelay?: number; paused?: boolean; feeBps?: number },
 ): Promise<{ built: BuiltTx; deployment: SettingsDeployment }> {
   const builder = new TxBuilder({ network: input.network, provider: input.provider });
   const { utxos, changeAddress } = await builder.readPayer(input.wallet);
@@ -219,7 +232,7 @@ export async function launchSettings(
     script: settingsScriptFor(deployment),
     seedUtxo: toMeshUtxo(seed),
     datum: {
-      current: protocolSettingsData(input.paused ?? false),
+      current: protocolSettingsData(input.paused ?? false, input.feeBps ?? 50),
       next: null,
       nextApply: null,
     },
@@ -271,7 +284,7 @@ export class ProtocolSettings {
     now?: number,
   ): Promise<{ built: BuiltTx; applyAfter: number }> {
     const validFrom = now ?? (await chainTime(this.input.provider));
-    const { utxo, datum } = await this.fetch();
+    const { utxo, datum, state } = await this.fetch();
     const timing = {
       validFrom,
       applyDelay: this.deployment.applyDelay,
@@ -282,7 +295,8 @@ export class ProtocolSettings {
       script: settingsScriptFor(this.deployment),
       settingsUtxo: utxo,
       datum,
-      newValue: protocolSettingsData(paused),
+      // Keep the fee that is already current. Pause must not reset it.
+      newValue: protocolSettingsData(paused, state.feeBps),
       proposeAuth: { kind: "key", hash: this.deployment.authKeyHash },
     });
     const built = await this.builder.build(parts, { payer: this.input.wallet });

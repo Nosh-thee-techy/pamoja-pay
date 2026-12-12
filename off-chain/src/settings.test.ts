@@ -34,31 +34,32 @@ describe("ProtocolSettings off-chain", () => {
     );
   });
 
-  it.each([true, false])("round-trips pause_protocol = %s through the datum", (paused) => {
+  it.each([true, false])("round-trips pause and fee_bps through the datum", (paused) => {
     const cbor = serializeData(
       settingsDatumToData({
-        current: protocolSettingsData(paused),
-        next: protocolSettingsData(!paused),
+        current: protocolSettingsData(paused, 50),
+        next: protocolSettingsData(!paused, 25),
         nextApply: 1_700_000_000_000,
       }),
       "Mesh",
     );
     expect(decodeSettings(cbor).state).toEqual({
       paused,
-      pending: { paused: !paused, applyAfter: 1_700_000_000_000 },
+      feeBps: 50,
+      pending: { paused: !paused, feeBps: 25, applyAfter: 1_700_000_000_000 },
     });
   });
 
   it("decodes a datum with no pending proposal", () => {
     const cbor = serializeData(
       settingsDatumToData({
-        current: protocolSettingsData(false),
+        current: protocolSettingsData(false, 50),
         next: null,
         nextApply: null,
       }),
       "Mesh",
     );
-    expect(decodeSettings(cbor).state).toEqual({ paused: false, pending: null });
+    expect(decodeSettings(cbor).state).toEqual({ paused: false, feeBps: 50, pending: null });
   });
 
   it("rejects a value that is not a ProtocolSettings record", () => {
