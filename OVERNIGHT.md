@@ -77,3 +77,12 @@ The Fly address answered only API paths, so a browser got a 404 at /. The image 
 Checked after the deploy of `0d28d0b`: `/health` 200, `/api/me` 401 JSON, `/goals` 200 HTML. Sign-up, home, pay review, simulated pay, recovery check and pay link were walked through in a headless browser at 390px with no sideways scroll on any screen.
 
 The live site still runs on mock data. That is stated in the strip at the top of each signed-in screen. Nothing in this section changes the blocked items above.
+
+## Monday — ask button
+
+Signed-in screens have an Ask button. It sends the question and the figures already on the screen. The reply uses only those figures, refuses a PIN or a word list before the model sees them, and is spoken when `MSINGI_API_KEY` is set. The key is a Fly secret and `backend/.env.local`. It is not in git.
+
+| Commit | Change | How to check |
+| --- | --- | --- |
+| `ae74611` | Explain route and Msingi speech | `npx vitest run test/explain.test.ts` in `backend` (9 passed) |
+| `32bac2d` | Ask button on signed-in screens | `npm test` in `web` (23 passed). Open a signed-in screen and ask what is locked |
