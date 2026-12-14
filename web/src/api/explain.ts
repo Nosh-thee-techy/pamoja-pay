@@ -4,7 +4,7 @@ export type Explanation = {
   voice: "msingi" | "none";
 };
 
-// Always the real API, including while the rest of the demo uses example figures.
+// Always the real API. The figures it explains are the ones already on the screen.
 // The voice key stays on the server. This sends the question and the figures
 // already on the screen, and gets back a reply plus a wav.
 export async function explainMoney(question: string, facts: string): Promise<Explanation> {

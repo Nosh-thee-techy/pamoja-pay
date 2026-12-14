@@ -103,4 +103,4 @@ Public preprod addresses already in use, with no recovery words here:
 | Fee receiver | `addr_test1qpkwz0v4cefvnqzqme4eg7he6rpp49uhan8x2kk25gx25s5hjhnn2kl96fjkrcwl5nzhhmzkvvpfsq6ndqju7vdyaq3s7mjtej` |
 | Demo earner Amina, sent 200 test ada in tx `fffe361c8b179674f12b66c00fa30430aea11063518223098d4921948fbec285` | `addr_test1qqs596mksqhxzqg4kq8dwjtuh6srh2vs5x7c8k7rxq0kkgugjcvm5y2stkzdyngppp0uwzxd7sek2uqs73ttxl2dk6wq0ec4kt` |
 
-The app at https://mshahara.fly.dev shows example figures. The addresses above are the preprod wallets.
+The app at https://mshahara.fly.dev keeps one account in the browser. It starts empty. A simulated payment is labelled, and it is not a preprod transaction. The addresses above are the preprod wallets.

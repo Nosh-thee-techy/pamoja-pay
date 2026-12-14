@@ -112,14 +112,21 @@ export function Business() {
             </ul>
           )}
           <label className="field">
-            Account id from their Details
+            Name
             <input value={workerId} onChange={(event) => setWorkerId(event.target.value)} />
+            <span className="hint">Add them here before a draft can include them.</span>
           </label>
           <button
             type="button"
             className="btn secondary full"
-            disabled={!online}
-            onClick={() => void api.addWorker(workerId).then(() => client.invalidateQueries({ queryKey: ["workers"] }))}
+            disabled={!online || workerId.trim().length === 0}
+            onClick={() => {
+              const name = workerId.trim();
+              void api.addWorker(name).then(() => {
+                setWorkerId("");
+                return client.invalidateQueries({ queryKey: ["workers"] });
+              });
+            }}
           >
             <UserPlus aria-hidden="true" size={18} /> Add worker
           </button>

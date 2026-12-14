@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { FlaskConical, Hand, HandCoins, History, Home, Target, Type, Users, Volume2, WifiOff } from "lucide-react";
-import { demoTimers, useMocks } from "../api/client";
+import { demoTimers } from "../api/client";
 import { DEMO_KES_PER_TUSD } from "../lib/money";
 import { useOnline, useProfile, type Help } from "../state/profile";
 import { Speak, SignClip } from "./Access";
@@ -54,13 +54,10 @@ export function TopBar({
           <HideBalances hidden={hidden} onToggle={onToggleHidden} />
         </div>
       </div>
-      {useMocks || demoTimers ? (
+      {demoTimers ? (
         <p className="demo-strip">
           <FlaskConical aria-hidden="true" size={16} />
-          <span>
-            {useMocks ? "Mock data. These figures are examples, not your account. " : null}
-            {demoTimers ? "Demo timers: waits are minutes, not days." : null}
-          </span>
+          <span>Demo timers: waits are minutes, not days.</span>
         </p>
       ) : null}
     </header>

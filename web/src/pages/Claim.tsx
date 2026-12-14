@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Clock } from "lucide-react";
 import { api } from "../api/client";
 import { BucketTile, bucketWord } from "../components/Band";
@@ -14,6 +14,7 @@ import { useOnline, useProfile } from "../state/profile";
 export function Claim() {
   const { profile } = useProfile();
   const online = useOnline();
+  const client = useQueryClient();
   const dash = useQuery({ queryKey: ["dashboard"], queryFn: () => api.dashboard() });
   const [pin, setPin] = useState("");
   const [chosen, setChosen] = useState<string | null>(null);
@@ -32,6 +33,7 @@ export function Claim() {
     try {
       if (pin.length < 6) throw new Error("Enter the PIN that opens this wallet.");
       await api.syncBucket(chosen);
+      await client.invalidateQueries({ queryKey: ["dashboard"] });
       setDone("Send to M-Pesa is simulated. Simulated shillings. Not an M-Pesa payment and not real money.");
     } catch (cause) {
       setError(plainError(cause));
