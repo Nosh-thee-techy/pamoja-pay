@@ -1,10 +1,15 @@
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
-import { Band, BucketIcon, bucketWord } from "../components/Band";
+import { ArrowRight, FlaskConical } from "lucide-react";
+import { Band, BucketTile, bucketWord } from "../components/Band";
 import { Money } from "../components/Money";
-import { DEFAULT_SPLIT, splitAmount } from "../lib/split";
+import { Mark } from "../components/ui";
+import { formatTusd } from "../lib/money";
+import { DEFAULT_SPLIT, percentLabel, splitAmount } from "../lib/split";
 
 const HeroMotion = lazy(() => import("../components/HeroMotion"));
+const MIN = 100;
+const MAX = 10000;
 
 function lowEnd(): boolean {
   const cores = navigator.hardwareConcurrency ?? 8;
@@ -13,8 +18,8 @@ function lowEnd(): boolean {
   return reduce || cores <= 2 || saveData === true;
 }
 
-// The landing is the only dark, dimensional screen. The 3D tilt is a tiny
-// module so a slow phone still gets the static picture.
+// The landing is the only dark screen. It makes one promise, offers one main
+// action, and lets a visitor move a payment through the split before signing up.
 export function Landing() {
   const [whole, setWhole] = useState(1000);
   const amount = BigInt(whole) * 1_000_000n;
@@ -29,68 +34,88 @@ export function Landing() {
     />
   );
   return (
-    <main className="hero">
-      <div className="wrap">
-        <nav className="hero-nav" aria-label="Landing">
-          <strong>Mshahara</strong>
-          <Link to="/start">Sign in</Link>
-        </nav>
-        <h1>No salary? Make your own.</h1>
-        <p>Get paid, make it last, and prove you earned it.</p>
-        {fancy ? (
-          <Suspense fallback={picture}>
-            <HeroMotion>{picture}</HeroMotion>
-          </Suspense>
-        ) : (
-          picture
-        )}
-        <label className="field">
-          Try an amount
-          <input
-            type="range"
-            min={100}
-            max={10000}
-            step={100}
-            value={whole}
-            onChange={(event) => setWhole(Number(event.target.value))}
-          />
-        </label>
-        <Money base={amount} large />
-        <div className="stack-s">
-          {(["needs", "wants", "savings"] as const).map((kind) => (
-            <div className="bucket" key={kind}>
-              <BucketIcon kind={kind} />
-              <span>{bucketWord(kind)}</span>
-              <Money base={split[kind]} />
-            </div>
-          ))}
-        </div>
-        <div className="stack">
-          <Link className="btn full" to="/start?intent=earn">
-            Get my pay link
-          </Link>
-          <Link className="btn secondary full" to="/start?intent=pay">
-            Pay a team
-          </Link>
-          <Link className="btn secondary full" to="/start">
+    <main className="land on-dark">
+      <div className="land-wrap">
+        <nav className="land-nav" aria-label="Landing">
+          <span className="brand">
+            <Mark size={32} /> Mshahara
+          </span>
+          <Link className="btn ghost sm" to="/start">
             Sign in
           </Link>
+        </nav>
+        <div className="land-grid">
+          <section className="land-copy">
+            <p className="pill">
+              <FlaskConical aria-hidden="true" size={14} /> Test money on Cardano preprod
+            </p>
+            <h1>No salary? Make your own.</h1>
+            <p className="lead">Get paid, make it last, and prove you earned it.</p>
+            <div className="land-cta">
+              <Link className="btn light" to="/start?intent=earn">
+                Get my pay link <ArrowRight aria-hidden="true" size={20} />
+              </Link>
+              <Link className="btn ghost" to="/start?intent=pay">
+                Pay a team
+              </Link>
+            </div>
+          </section>
+          <section className="demo" aria-label="Try the split">
+            <label className="eyebrow" htmlFor="try-amount">
+              Try an amount
+            </label>
+            <Money base={amount} large />
+            <input
+              id="try-amount"
+              className="range"
+              type="range"
+              min={MIN}
+              max={MAX}
+              step={100}
+              value={whole}
+              aria-valuetext={formatTusd(amount)}
+              style={{ "--at": `${((whole - MIN) / (MAX - MIN)) * 100}%` } as CSSProperties}
+              onChange={(event) => setWhole(Number(event.target.value))}
+            />
+            {fancy ? (
+              <Suspense fallback={picture}>
+                <HeroMotion>{picture}</HeroMotion>
+              </Suspense>
+            ) : (
+              picture
+            )}
+            <ul className="rows">
+              {(["needs", "wants", "savings"] as const).map((kind) => (
+                <li className="item" key={kind}>
+                  <BucketTile kind={kind} />
+                  <div>
+                    <p className="item-title">{bucketWord(kind)}</p>
+                    <p className="item-sub">{percentLabel(DEFAULT_SPLIT[kind])} of each payment</p>
+                  </div>
+                  <Money base={split[kind]} align="end" />
+                </li>
+              ))}
+            </ul>
+          </section>
         </div>
-        <ol className="steps">
-          <li>
-            <b>1</b>
-            <span>Share a pay link.</span>
-          </li>
-          <li>
-            <b>2</b>
-            <span>The payment splits into needs, wants, and savings before it can be spent.</span>
-          </li>
-          <li>
-            <b>3</b>
-            <span>You see what is ready and what is still waiting.</span>
-          </li>
-        </ol>
-        <p>Test money on the Cardano preprod network. Not a bank, and not real shillings.</p>
+        <section className="stack">
+          <h2>How it works</h2>
+          <ol className="how">
+            <li>
+              <span>Share a pay link.</span>
+            </li>
+            <li>
+              <span>The payment splits into needs, wants, and savings before it can be spent.</span>
+            </li>
+            <li>
+              <span>You see what is ready and what is still waiting.</span>
+            </li>
+          </ol>
+        </section>
+        <p className="land-foot">
+          Test money on the Cardano preprod network. Not a bank, and not real shillings. KSh figures are a guide at a
+          demo rate, not a live rate.
+        </p>
       </div>
     </main>
   );

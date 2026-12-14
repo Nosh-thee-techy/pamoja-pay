@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
+import { Lock, LockOpen, Minus, Plus } from "lucide-react";
 import { api } from "../api/client";
 import { AccessExtras } from "../components/Access";
-import { Band } from "../components/Band";
+import { Band, BucketTile, bucketWord } from "../components/Band";
 import { Money } from "../components/Money";
+import { Note, Option, Problem, Tile, Wizard } from "../components/ui";
 import { parseTusd } from "../lib/money";
 import { plainError } from "../lib/flow";
 import { DEFAULT_SPLIT, percentLabel, splitAmount, stepSplit, type Bucket, type SplitBps } from "../lib/split";
@@ -146,14 +148,27 @@ export function Onboard() {
     }
   }
 
+  const footer =
+    step < 6 ? (
+      <button
+        type="button"
+        className="btn full"
+        onClick={() => {
+          if (step === 3 && (draft.rentDay < 1 || draft.rentDay > 28)) return;
+          if (step === 4 && draft.goalName.trim().length < 1) return;
+          setStep((value) => value + 1);
+        }}
+      >
+        Continue
+      </button>
+    ) : (
+      <button type="button" className="btn full" disabled={!online || busy} onClick={() => void save()}>
+        {busy ? "Saving" : "Save my plan"}
+      </button>
+    );
+
   return (
-    <main className="app stack">
-      <p className="muted">
-        Step {step + 1} of {STEPS}
-      </p>
-      <div className="progress" aria-hidden="true">
-        <span style={{ width: `${((step + 1) / STEPS) * 100}%` }} />
-      </div>
+    <Wizard step={step} total={STEPS} onBack={step > 0 ? () => setStep((value) => value - 1) : undefined} footer={footer}>
       <AccessExtras help={profile.help} step={`plan-${step}`} text="Set up your plan." />
       {step === 0 ? (
         <>
@@ -175,8 +190,10 @@ export function Onboard() {
       ) : null}
       {step === 1 ? (
         <>
-          <h1>Upload your M-Pesa statement</h1>
-          <p className="muted">Optional. The file stays on this phone. We only keep the category totals.</p>
+          <div className="stack-s">
+            <h1>Upload your M-Pesa statement</h1>
+            <p className="lead">Optional. The file stays on this phone. We only keep the category totals.</p>
+          </div>
           <label className="field">
             Statement password, if it has one
             <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
@@ -187,55 +204,75 @@ export function Onboard() {
             aria-label="M-Pesa statement"
             onChange={(event) => void onFile(event.target.files?.[0])}
           />
-          {readError ? <p>{readError}</p> : null}
-          {draft.items.slice(0, 8).map((item) => (
-            <label key={item.id} className="field">
-              {item.label} · KSh {item.kes.toString()}
-              <select
-                value={item.category}
-                onChange={(event) =>
-                  setDraft({
-                    ...draft,
-                    items: draft.items.map((row) =>
-                      row.id === item.id ? { ...row, category: event.target.value as StatementCategory } : row,
-                    ),
-                  })
-                }
-              >
-                <option value="needs">Needs</option>
-                <option value="wants">Wants</option>
-                <option value="savings">Savings</option>
-                <option value="other">Other</option>
-              </select>
-            </label>
-          ))}
+          {readError ? <Note caution>{readError}</Note> : null}
+          {draft.items.length > 0 ? (
+            <div className="card">
+              <h2>What we read</h2>
+              {draft.items.slice(0, 8).map((item) => (
+                <label key={item.id} className="field">
+                  {item.label} · KSh {item.kes.toString()}
+                  <select
+                    value={item.category}
+                    onChange={(event) =>
+                      setDraft({
+                        ...draft,
+                        items: draft.items.map((row) =>
+                          row.id === item.id ? { ...row, category: event.target.value as StatementCategory } : row,
+                        ),
+                      })
+                    }
+                  >
+                    <option value="needs">Needs</option>
+                    <option value="wants">Wants</option>
+                    <option value="savings">Savings</option>
+                    <option value="other">Other</option>
+                  </select>
+                </label>
+              ))}
+            </div>
+          ) : null}
         </>
       ) : null}
       {step === 2 ? (
         <>
-          <h1>Set your split</h1>
-          <p>{draft.reason}</p>
-          <Band needs={draft.split.needs} wants={draft.split.wants} savings={draft.split.savings} />
-          {(["needs", "wants", "savings"] as const).map((key) => (
-            <div key={key} className="row">
-              <button type="button" className="btn secondary" onClick={() => setSplit(key, -1)} aria-label={`Less ${key}`}>
-                −
-              </button>
-              <span>
-                {key} {percentLabel(draft.split[key])}
-              </span>
-              <button type="button" className="btn secondary" onClick={() => setSplit(key, 1)} aria-label={`More ${key}`}>
-                +
-              </button>
+          <div className="stack-s">
+            <h1>Set your split</h1>
+            <p className="lead">{draft.reason}</p>
+          </div>
+          <div className="card">
+            <Band needs={draft.split.needs} wants={draft.split.wants} savings={draft.split.savings} />
+            <div className="rows">
+              {(["needs", "wants", "savings"] as const).map((key) => (
+                <div key={key} className="stepper">
+                  <BucketTile kind={key} />
+                  <p className="item-title">{bucketWord(key)}</p>
+                  <div className="stepper-ctl">
+                    <button type="button" className="round-btn" onClick={() => setSplit(key, -1)} aria-label={`Less ${key}`}>
+                      <Minus aria-hidden="true" size={18} />
+                    </button>
+                    <output className="num" aria-label={`${key} ${percentLabel(draft.split[key])}`}>
+                      {percentLabel(draft.split[key])}
+                    </output>
+                    <button type="button" className="round-btn" onClick={() => setSplit(key, 1)} aria-label={`More ${key}`}>
+                      <Plus aria-hidden="true" size={18} />
+                    </button>
+                  </div>
+                </div>
+              ))}
             </div>
-          ))}
-          <p>Example on 1,000 tUSD</p>
-          <Money base={example.needs} />
-          <p>Needs</p>
-          <Money base={example.wants} />
-          <p>Wants</p>
-          <Money base={example.savings} />
-          <p>Savings</p>
+          </div>
+          <div className="card">
+            <h2>Example on 1,000 tUSD</h2>
+            <ul className="rows">
+              {(["needs", "wants", "savings"] as const).map((key) => (
+                <li key={key} className="item">
+                  <BucketTile kind={key} />
+                  <p className="item-title">{bucketWord(key)}</p>
+                  <Money base={example[key]} align="end" />
+                </li>
+              ))}
+            </ul>
+          </div>
         </>
       ) : null}
       {step === 3 ? (
@@ -250,6 +287,7 @@ export function Onboard() {
               value={draft.rentDay}
               onChange={(event) => setDraft({ ...draft, rentDay: Number(event.target.value) })}
             />
+            <span className="hint">From 1 to 28.</span>
           </label>
         </>
       ) : null}
@@ -277,14 +315,24 @@ export function Onboard() {
       {step === 5 ? (
         <>
           <h1>How should savings behave?</h1>
-          <button type="button" className="btn secondary" aria-pressed={draft.mode === "flexible"} onClick={() => setDraft({ ...draft, mode: "flexible" })}>
-            Flexible: take it any time
-          </button>
-          <button type="button" className="btn secondary" aria-pressed={draft.mode === "locked"} onClick={() => setDraft({ ...draft, mode: "locked" })}>
-            Locked: breaking it takes a wait and a penalty
-          </button>
+          <div className="stack-s">
+            <Option
+              icon={<Tile><LockOpen size={20} /></Tile>}
+              title="Flexible"
+              sub="Take it any time"
+              pressed={draft.mode === "flexible"}
+              onSelect={() => setDraft({ ...draft, mode: "flexible" })}
+            />
+            <Option
+              icon={<Tile><Lock size={20} /></Tile>}
+              title="Locked"
+              sub="Breaking it takes a wait and a penalty"
+              pressed={draft.mode === "locked"}
+              onSelect={() => setDraft({ ...draft, mode: "locked" })}
+            />
+          </div>
           {draft.mode === "locked" ? (
-            <>
+            <div className="card">
               <label className="field">
                 Penalty percent, from 1 to 20
                 <input
@@ -299,46 +347,41 @@ export function Onboard() {
                   value={draft.penaltyAddress}
                   onChange={(event) => setDraft({ ...draft, penaltyAddress: event.target.value })}
                 />
+                <span className="hint">Not your own wallet. Scan a QR if your browser can, or paste the address.</span>
               </label>
-              <p className="muted">Not your own wallet. Scan a QR if your browser can, or paste the address.</p>
-            </>
+            </div>
           ) : null}
         </>
       ) : null}
       {step === 6 ? (
         <>
           <h1>Review your plan</h1>
-          <Band needs={draft.split.needs} wants={draft.split.wants} savings={draft.split.savings} />
-          <p>
-            {draft.income}. Rent day {draft.rentDay}. Goal {draft.goalName || "not named"} for {draft.goalAmount || "0"} tUSD.
-          </p>
-          <p>{draft.mode === "flexible" ? "Flexible savings." : `Locked, penalty ${draft.penaltyPercent}%.`}</p>
-          {error ? <p className="error">{error}</p> : null}
-          <button type="button" className="btn" disabled={!online || busy} onClick={() => void save()}>
-            {busy ? "Saving" : "Save my plan"}
-          </button>
+          <div className="card">
+            <Band needs={draft.split.needs} wants={draft.split.wants} savings={draft.split.savings} />
+            <dl className="sum">
+              <div>
+                <dt>Money reaches you by</dt>
+                <dd>{draft.income}</dd>
+              </div>
+              <div>
+                <dt>Rent day</dt>
+                <dd>{draft.rentDay}</dd>
+              </div>
+              <div>
+                <dt>Goal</dt>
+                <dd>
+                  {draft.goalName || "not named"} for {draft.goalAmount || "0"} tUSD
+                </dd>
+              </div>
+              <div>
+                <dt>Savings</dt>
+                <dd>{draft.mode === "flexible" ? "Flexible" : `Locked, penalty ${draft.penaltyPercent}%`}</dd>
+              </div>
+            </dl>
+          </div>
+          <Problem>{error}</Problem>
         </>
       ) : null}
-      <div className="row">
-        {step > 0 ? (
-          <button type="button" className="btn secondary" onClick={() => setStep((value) => value - 1)}>
-            Back
-          </button>
-        ) : null}
-        {step < 6 ? (
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              if (step === 3 && (draft.rentDay < 1 || draft.rentDay > 28)) return;
-              if (step === 4 && draft.goalName.trim().length < 1) return;
-              setStep((value) => value + 1);
-            }}
-          >
-            Continue
-          </button>
-        ) : null}
-      </div>
-    </main>
+    </Wizard>
   );
 }

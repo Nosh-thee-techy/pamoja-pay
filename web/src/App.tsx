@@ -25,7 +25,7 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <ProfileProvider>
         <BrowserRouter>
-          <Suspense fallback={<p className="app">Loading…</p>}>
+          <Suspense fallback={<p className="screen muted">Loading…</p>}>
             <Routes>
               <Route path="/" element={<Landing />} />
               <Route path="/start" element={<Start />} />

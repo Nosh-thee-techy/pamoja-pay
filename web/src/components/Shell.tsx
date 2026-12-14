@@ -2,11 +2,19 @@ import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { Clock, History, Home, Target, Wallet } from "lucide-react";
+import { FlaskConical, Hand, HandCoins, History, Home, Target, Type, Users, Volume2, WifiOff } from "lucide-react";
 import { demoTimers, useMocks } from "../api/client";
-import { useOnline, useProfile } from "../state/profile";
+import { DEMO_KES_PER_TUSD } from "../lib/money";
+import { useOnline, useProfile, type Help } from "../state/profile";
 import { Speak, SignClip } from "./Access";
 import { HideBalances } from "./Money";
+import { Mark } from "./ui";
+
+const HELP: Array<{ id: Help; label: string; Icon: typeof Type }> = [
+  { id: "read", label: "Read and type", Icon: Type },
+  { id: "listen", label: "Listen and speak", Icon: Volume2 },
+  { id: "sign", label: "Sign language", Icon: Hand },
+];
 
 export function TopBar({
   help,
@@ -15,56 +23,73 @@ export function TopBar({
   onToggleHidden,
   wide = false,
 }: {
-  help: "read" | "listen" | "sign";
-  onHelp: (next: "read" | "listen" | "sign") => void;
+  help: Help;
+  onHelp: (next: Help) => void;
   hidden: boolean;
   onToggleHidden: () => void;
   wide?: boolean;
 }) {
   return (
-    <header className={wide ? "app wide" : "app"} style={{ paddingBottom: 0 }}>
-      {useMocks ? (
-        <p className="banner mock">Mock data. These figures are examples, not your account.</p>
+    <header className={wide ? "topbar wide" : "topbar"}>
+      <div className="topbar-row">
+        <Link className="brand" to="/home">
+          <Mark /> Mshahara
+        </Link>
+        <div className="topbar-actions">
+          <div className="seg" role="group" aria-label="Help">
+            {HELP.map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={help === id}
+                aria-label={label}
+                title={label}
+                onClick={() => onHelp(id)}
+              >
+                <Icon aria-hidden="true" size={18} />
+              </button>
+            ))}
+          </div>
+          <HideBalances hidden={hidden} onToggle={onToggleHidden} />
+        </div>
+      </div>
+      {useMocks || demoTimers ? (
+        <p className="demo-strip">
+          <FlaskConical aria-hidden="true" size={16} />
+          <span>
+            {useMocks ? "Mock data. These figures are examples, not your account. " : null}
+            {demoTimers ? "Demo timers: waits are minutes, not days." : null}
+          </span>
+        </p>
       ) : null}
-      <div className="nav-top">
-        <Link to="/home">Mshahara</Link>
-        <label className="stack-s">
-          <span className="muted">Help</span>
-          <select value={help} onChange={(event) => onHelp(event.target.value as typeof help)}>
-            <option value="read">Read and type</option>
-            <option value="listen">Listen and speak</option>
-            <option value="sign">Sign language</option>
-          </select>
-        </label>
-      </div>
-      <div className="row">
-        {demoTimers ? <span className="chip">Demo timers</span> : null}
-        <HideBalances hidden={hidden} onToggle={onToggleHidden} />
-      </div>
     </header>
   );
 }
 
+const TABS = [
+  { to: "/home", label: "Home", Icon: Home },
+  { to: "/goals", label: "Goals", Icon: Target },
+  { to: "/get-paid", label: "Get paid", Icon: HandCoins },
+  { to: "/history", label: "History", Icon: History },
+];
+
 export function BottomNav({ intent }: { intent: "earn" | "pay" | "both" }) {
+  const tabs = intent === "earn" ? TABS : [...TABS, { to: "/business", label: "Team", Icon: Users }];
   return (
-    <nav className="nav-bottom" aria-label="Main">
-      <NavLink to="/home">
-        <Home aria-hidden="true" size={18} /> Home
-      </NavLink>
-      <NavLink to="/goals">
-        <Target aria-hidden="true" size={18} /> Goals
-      </NavLink>
-      <NavLink to="/get-paid">
-        <Wallet aria-hidden="true" size={18} /> Get paid
-      </NavLink>
-      <NavLink to="/history">
-        <History aria-hidden="true" size={18} /> History
-      </NavLink>
-      {intent !== "earn" ? (
-        <NavLink to="/business">
-          <Clock aria-hidden="true" size={18} /> Team
-        </NavLink>
-      ) : null}
+    <nav className="tabbar" aria-label="Main">
+      <div className="tabbar-inner">
+        <span className="brand tabbar-brand">
+          <Mark /> Mshahara
+        </span>
+        {tabs.map(({ to, label, Icon }) => (
+          <NavLink key={to} to={to}>
+            <span className="tab-icon">
+              <Icon aria-hidden="true" size={20} />
+            </span>
+            {label}
+          </NavLink>
+        ))}
+      </div>
     </nav>
   );
 }
@@ -88,7 +113,7 @@ export function Frame({ children, wide = false }: { children: ReactNode; wide?: 
     return client.getQueryCache().subscribe(update);
   }, [client]);
   return (
-    <>
+    <div className="shell">
       <TopBar
         help={profile.help}
         onHelp={(help) => setProfile({ help })}
@@ -96,22 +121,37 @@ export function Frame({ children, wide = false }: { children: ReactNode; wide?: 
         onToggleHidden={() => setProfile({ hidden: !profile.hidden })}
         wide={wide}
       />
-      <main ref={mainRef} className={wide ? "app wide stack" : "app stack"}>
+      <main ref={mainRef} className={wide ? "screen wide" : "screen"}>
         {online ? null : <OfflineNote at={savedAt} />}
         {profile.help === "listen" ? (
           <Speak read={() => mainRef.current?.innerText || "Mshahara"} />
         ) : null}
         {profile.help === "sign" ? <SignClip step="screen" /> : null}
         {children}
+        <RateNote />
       </main>
       <BottomNav intent={profile.intent} />
-    </>
+    </div>
   );
 }
+
+// Said once per screen so the figures above it can stay short.
+export function RateNote() {
+  return (
+    <p className="footnote">
+      tUSD is test money on the Cardano preprod network. KSh figures are a guide at a demo rate of KSh{" "}
+      {DEMO_KES_PER_TUSD.toString()} to 1 tUSD, not a live rate.
+    </p>
+  );
+}
+
 export function Skeleton({ label }: { label: string }) {
   return (
     <div className="skeleton" role="status">
-      {label}
+      <span className="sr-only">{label}</span>
+      <i />
+      <i />
+      <i />
     </div>
   );
 }
@@ -119,9 +159,12 @@ export function Skeleton({ label }: { label: string }) {
 export function OfflineNote({ at }: { at: number | undefined }) {
   const when = at ? new Date(at).toLocaleString() : "an earlier visit";
   return (
-    <p className="banner" role="status">
-      You are offline. Showing what we last loaded at {when}. Sending money is turned off until you
-      are back online.
+    <p className="note caution" role="status">
+      <WifiOff aria-hidden="true" size={18} />
+      <span>
+        You are offline. Showing what we last loaded at {when}. Sending money is turned off until you
+        are back online.
+      </span>
     </p>
   );
 }

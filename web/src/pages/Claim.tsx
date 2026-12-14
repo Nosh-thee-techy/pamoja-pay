@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Check, Clock } from "lucide-react";
 import { api } from "../api/client";
-import { BucketIcon, bucketWord } from "../components/Band";
+import { BucketTile, bucketWord } from "../components/Band";
 import { Money } from "../components/Money";
 import { Frame } from "../components/Shell";
+import { Empty, Note, PageHead, Problem } from "../components/ui";
 import { plainError } from "../lib/flow";
 import { useOnline, useProfile } from "../state/profile";
 
@@ -38,37 +40,52 @@ export function Claim() {
 
   return (
     <Frame>
-      <h1>Claim</h1>
-      <p>A small network fee in test ADA is paid on top. It is not taken from this amount.</p>
-      {dash.isLoading ? <p>Loading what you can take…</p> : null}
-      {open.length === 0 ? <p>Nothing is open yet.</p> : null}
-      {open.map((bucket) => (
-        <button
-          key={bucket.id}
-          type="button"
-          className="bucket"
-          aria-pressed={chosen === bucket.id}
-          onClick={() => setChosen(bucket.id)}
-        >
-          <BucketIcon kind={bucket.kind} />
-          <span>{bucketWord(bucket.kind)}</span>
-          <Money base={BigInt(bucket.amount)} hidden={profile.hidden} />
-        </button>
-      ))}
+      <PageHead title="Claim">
+        A small network fee in test ADA is paid on top. It is not taken from this amount.
+      </PageHead>
+      {dash.isLoading ? <p className="muted">Loading what you can take…</p> : null}
+      {!dash.isLoading && open.length === 0 ? (
+        <section className="card">
+          <Empty icon={<Clock size={20} />}>Nothing is open yet.</Empty>
+        </section>
+      ) : null}
+      {open.length > 0 ? (
+        <section className="stack-s">
+          <h2>What is open</h2>
+          {open.map((bucket) => (
+            <button
+              key={bucket.id}
+              type="button"
+              className="option"
+              aria-pressed={chosen === bucket.id}
+              onClick={() => setChosen(bucket.id)}
+            >
+              <BucketTile kind={bucket.kind} />
+              <span>
+                <span className="option-title">{bucketWord(bucket.kind)}</span>
+                <Money base={BigInt(bucket.amount)} hidden={profile.hidden} />
+              </span>
+              <span className="option-check" aria-hidden="true">
+                <Check size={16} strokeWidth={3} />
+              </span>
+            </button>
+          ))}
+        </section>
+      ) : null}
       <label className="field">
         PIN
         <input type="password" value={pin} onChange={(event) => setPin(event.target.value)} />
       </label>
-      {error ? <p className="error">{error}</p> : null}
-      {done ? <p className="banner">{done}</p> : null}
+      <Problem>{error}</Problem>
+      {done ? <Note caution>{done}</Note> : null}
       {confirmed ? (
-        <button type="button" className="btn" disabled={!online || !chosen || pin.length < 6} onClick={() => void send()}>
+        <button type="button" className="btn full" disabled={!online || !chosen || pin.length < 6} onClick={() => void send()}>
           Send to M-Pesa (simulated)
         </button>
       ) : (
         <button
           type="button"
-          className="btn"
+          className="btn full"
           disabled={!online || !chosen}
           onClick={() => {
             if (pin.length < 6) {
