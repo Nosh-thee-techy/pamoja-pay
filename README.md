@@ -11,6 +11,7 @@ pamoja-pay/
 ├── on-chain/                   # Aiken
 ├── off-chain/                  # MeshJS (TypeScript)
 ├── backend/                    # Fastify API (TypeScript, PostgreSQL)
+├── web/                        # The Mshahara app
 ├── devnet/                     # Yaci DevKit (TypeScript)
 ├── blueprint/                  # CIP-57 Plutus blueprint (drop or build plutus.json here)
 ├── spec/                       # Protocol specification (plain Markdown)
@@ -29,7 +30,7 @@ just clean    # Remove build artifacts
 
 `build`, `test`, and `clean` run from the top level. Some components also expose a long-running `dev` — a watch mode, a local devnet, or a REPL. Not every component has one (it's optional), so check with `just -f <dir>/Justfile --list` and run it directly, e.g. `just -f <dir>/Justfile dev`.
 
-When a component provisions a local devnet, its `dev` writes the connection details into `.env` and the off-chain component connects to it automatically; with no local devnet it falls back to Demeter's Blockfrost-compatible API (needs `DEMETER_API_KEY`). You never wire this by hand — it follows the presence of `INDEXER_URL` in `.env`.
+When a component provisions a local devnet, its `dev` writes the connection details into `.env` and the off-chain component connects to it automatically. With no local devnet (`INDEXER_URL` empty), off-chain uses Demeter's Blockfrost-compatible API. The shared host and its key live in gitignored `off-chain/.env.local`, described under Network.
 
 ## On-chain: Aiken
 
@@ -82,9 +83,24 @@ just test-integration
 
 ## Network
 
-The active network is controlled by a single variable — `CARDANO_NETWORK` in [`.env`](.env) — which every component reads at runtime. This project is generated for **preview**:
+`CARDANO_NETWORK` in [`.env`](.env) is `preprod`. Off-chain reads that file first.
 
-```bash
-CARDANO_NETWORK=preview
-```
-To target a different network, edit that one line to `preview`, `preprod`, or `mainnet` and re-run your component's `just` task. Public networks also require a [Demeter](https://demeter.run) API key for that network (`DEMETER_API_KEY`) — set it alongside `CARDANO_NETWORK` in `.env`.
+With no local devnet, copy `off-chain/.env.example` to `off-chain/.env.local` and set:
+
+- `DEMETER_BLOCKFROST_URL` — the shared host, `https://cardano-preprod.blockfrost-m1.dmtr.host`
+- `DEMETER_API_KEY` — the Blockfrost project id. It is sent as the `project_id` header. A Demeter account key (`dmtr_…`) does not authenticate this host.
+- `MNEMONIC` — the throwaway wallet that signs. Never commit it.
+
+Leave `DEMETER_BLOCKFROST_URL` empty only for the older Demeter host that puts the key in the subdomain. A URL whose host is mainnet, or a host for another network, is rejected.
+
+The salary-split scripts are not deployed. `settings-init`, `create`, and `redeem` still drive the gift-card example.
+
+Public preprod addresses already in use, with no recovery words here:
+
+| Role | Address |
+|---|---|
+| Deployer, funded by faucet tx `75b44e71f79e118f2ee2d417a733ecf529fd97cda3b08c8c16509603d79177e2` | `addr_test1qqmp7vwguuhe48lduxa4jzyydq7fhmh34f3l7nrtk3z0z3c8lt73tu8hkyq9ftf3vdv8afj8m2tmlpe9s7dd5l89fn0qd44z7c` |
+| Fee receiver | `addr_test1qpkwz0v4cefvnqzqme4eg7he6rpp49uhan8x2kk25gx25s5hjhnn2kl96fjkrcwl5nzhhmzkvvpfsq6ndqju7vdyaq3s7mjtej` |
+| Demo earner Amina, sent 200 test ada in tx `fffe361c8b179674f12b66c00fa30430aea11063518223098d4921948fbec285` | `addr_test1qqs596mksqhxzqg4kq8dwjtuh6srh2vs5x7c8k7rxq0kkgugjcvm5y2stkzdyngppp0uwzxd7sek2uqs73ttxl2dk6wq0ec4kt` |
+
+The app at https://mshahara.fly.dev shows example figures. The addresses above are the preprod wallets.
