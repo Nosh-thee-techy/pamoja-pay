@@ -38,7 +38,36 @@ export type ChainProvider = BlockfrostProvider | YaciProvider;
 
 export type ProviderConfig =
   | { kind: "yaci"; url: string; adminUrl?: string }
-  | { kind: "blockfrost"; url: string };
+  | { kind: "blockfrost"; url: string; projectId?: string; network?: Network };
+
+// A shared Demeter host (dmtr.host) needs the key in the project_id header.
+// The older host put that same key in the subdomain and needed no header.
+export function blockfrostEndpoint(
+  network: Network,
+  apiKey: string,
+  endpoint?: string,
+): { url: string; projectId?: string } {
+  if (network === "mainnet") throw new Error("Mainnet is not used");
+  const key = apiKey.trim();
+  if (!key) throw new Error("DEMETER_API_KEY is missing");
+  const raw = (endpoint ?? "").trim();
+  if (!raw) return { url: demeterUrl(network, key) };
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    throw new Error("DEMETER_BLOCKFROST_URL is not a URL");
+  }
+  if (parsed.protocol !== "https:") throw new Error("DEMETER_BLOCKFROST_URL must be https");
+  if (parsed.hostname.includes("mainnet")) throw new Error("DEMETER_BLOCKFROST_URL is mainnet");
+  if (!parsed.hostname.includes(network)) {
+    throw new Error("DEMETER_BLOCKFROST_URL does not match CARDANO_NETWORK");
+  }
+  const path = parsed.pathname.replace(/\/+$/, "");
+  const base = `${parsed.origin}${path === "/" || path === "" ? "" : path}`;
+  const url = base.endsWith("/api/v0") ? base : `${base}/api/v0`;
+  return { url, projectId: key };
+}
 
 export type GiftCardEnv = {
   network: Network;
@@ -84,11 +113,28 @@ export function loadEnv(
     provider = { kind: "yaci", url: indexerUrl, adminUrl: adminUrl || undefined };
   } else {
     const apiKey = (process.env.DEMETER_API_KEY ?? "").trim();
-    if (!apiKey) missing.push("DEMETER_API_KEY (or start a local devnet: INDEXER_URL)");
-    provider = {
-      kind: "blockfrost",
-      url: demeterUrl(network in NETWORK_IDS ? network : "preview", apiKey),
-    };
+    const chosen = network in NETWORK_IDS ? network : "preview";
+    if (!apiKey) {
+      missing.push("DEMETER_API_KEY (or start a local devnet: INDEXER_URL)");
+      provider = { kind: "blockfrost", url: "" };
+    } else {
+      try {
+        const resolved = blockfrostEndpoint(
+          chosen,
+          apiKey,
+          process.env.DEMETER_BLOCKFROST_URL,
+        );
+        provider = {
+          kind: "blockfrost",
+          url: resolved.url,
+          projectId: resolved.projectId,
+          network: chosen,
+        };
+      } catch (cause) {
+        missing.push(cause instanceof Error ? cause.message : "DEMETER_BLOCKFROST_URL is invalid");
+        provider = { kind: "blockfrost", url: "" };
+      }
+    }
   }
 
   // A signing wallet is needed in both modes.
@@ -114,8 +160,20 @@ export function createProvider(config: ProviderConfig): ChainProvider {
       ? new YaciProvider(config.url, config.adminUrl)
       : new YaciProvider(config.url);
   }
-  // A URL (not a project id) selects Mesh's custom-endpoint mode.
-  return new BlockfrostProvider(config.url);
+  // A URL (not a project id) selects Mesh's custom-endpoint mode. That mode
+  // does not send a project_id header, so a shared host would reject it.
+  const provider = new BlockfrostProvider(config.url);
+  const client = provider as unknown as {
+    _network?: string;
+    _axiosInstance?: { defaults: { headers: { common?: Record<string, string> } } };
+  };
+  if (config.network) client._network = config.network;
+  if (config.projectId && client._axiosInstance) {
+    const headers = client._axiosInstance.defaults.headers;
+    headers.common = headers.common ?? {};
+    headers.common.project_id = config.projectId;
+  }
+  return provider;
 }
 
 /**
