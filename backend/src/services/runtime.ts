@@ -38,7 +38,12 @@ export type Llm = {
     workers: { id: string; name: string }[];
   }): Promise<{ type: "question"; question: string } | { type: "draft"; items: DraftItem[] }>;
   describeChanges(facts: string): Promise<string>;
+  /** Answer a question about figures the caller already holds. No payment method. */
+  explain(question: string, facts: string): Promise<string>;
 };
+
+/** Speaks one short reply. The key stays inside this function. */
+export type Speech = (text: string) => Promise<Uint8Array>;
 
 export type Runtime = {
   jwtSecret: string;
@@ -51,6 +56,8 @@ export type Runtime = {
   checkSignature: SignatureCheck;
   chain: ChainReader;
   llm: Llm;
+  /** Absent when no voice key is configured. The avatar still answers in text. */
+  speak?: Speech;
   authRateMax: number;
 };
 
@@ -73,6 +80,9 @@ const localLlm: Llm = {
     };
   },
   async describeChanges(facts) {
+    return facts;
+  },
+  async explain(_question, facts) {
     return facts;
   },
 };

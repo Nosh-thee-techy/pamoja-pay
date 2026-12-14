@@ -2,6 +2,7 @@ import { buildApp } from "./app.js";
 import { loadConfig } from "./config/env.js";
 import { createPgDb } from "./db/pg.js";
 import { openRouterLlm } from "./services/llm.js";
+import { msingiSpeech } from "./services/speech.js";
 
 const config = loadConfig(process.env);
 if (!config.DATABASE_URL) {
@@ -24,6 +25,15 @@ const app = buildApp({
     // No key: defaultRuntime keeps the local fallback, which only asks a question.
     ...(config.LLM_API_KEY
       ? { llm: openRouterLlm({ apiKey: config.LLM_API_KEY, model: config.LLM_MODEL ?? "openai/gpt-4o-mini" }) }
+      : {}),
+    ...(config.MSINGI_API_KEY
+      ? {
+          speak: msingiSpeech({
+            apiKey: config.MSINGI_API_KEY,
+            baseUrl: config.MSINGI_BASE_URL,
+            voiceId: config.MSINGI_VOICE,
+          }),
+        }
       : {}),
   },
 });

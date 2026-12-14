@@ -5,11 +5,18 @@ import { requireBusiness, requireUser } from "../auth/session.js";
 import type { Db } from "../db/index.js";
 import { asBigint, HttpError, money, parseBody } from "../http.js";
 import { nairobiMonth } from "../services/clock.js";
+import { explainReply, looksLikeWordList, refusesSecret } from "../services/explain.js";
 import { DRAFT_CAP, groundSentence } from "../services/llm.js";
 import type { DraftItem, Runtime } from "../services/runtime.js";
 
 const workerBody = z.object({ worker_id: z.string().uuid() }).strict();
 const draftBody = z.object({ message: z.string().min(1).max(2000) }).strict();
+const explainBody = z
+  .object({
+    question: z.string().trim().min(1).max(300),
+    facts: z.string().trim().min(1).max(1500),
+  })
+  .strict();
 const totalsBody = z
   .object({
     month: z.string().regex(/^\d{4}-\d{2}$/),
@@ -44,6 +51,43 @@ const TUSD_BASE = 1_000_000n;
 export function registerAgent(app: FastifyInstance, db: Db, runtime: Runtime) {
   const business = requireBusiness(db, runtime);
   const user = requireUser(db, runtime);
+
+  // Open on purpose: the demo site shows example figures and is not signed in
+  // to this API. The reply is spoken only after it has been grounded, and the
+  // voice key never leaves the server. The limit stops this becoming a public
+  // text-to-speech proxy.
+  app.post(
+    "/agent/explain",
+    { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
+    async (request) => {
+      const body = parseBody(explainBody, request.body);
+      const secret =
+        refusesSecret(body.question) ||
+        refusesSecret(body.facts) ||
+        looksLikeWordList(body.question) ||
+        looksLikeWordList(body.facts);
+      let sentence = body.facts;
+      // A PIN or a word list stops here, so it is never forwarded to the model.
+      if (!secret) {
+        try {
+          sentence = await runtime.llm.explain(body.question, body.facts);
+        } catch {
+          sentence = body.facts;
+        }
+      }
+      const reply = explainReply(body.question, body.facts, sentence);
+      let audio: string | null = null;
+      if (runtime.speak) {
+        try {
+          const bytes = await runtime.speak(reply);
+          if (bytes.byteLength <= 1_500_000) audio = Buffer.from(bytes).toString("base64");
+        } catch {
+          audio = null;
+        }
+      }
+      return { reply, audio, voice: audio ? "msingi" : "none" };
+    },
+  );
 
   app.get("/workers", { preHandler: business }, async (request) => {
     const rows = await saved(db, request.user!.id);

@@ -36,8 +36,24 @@ export function openRouterLlm(options: { apiKey: string; model: string; chat?: C
         return facts;
       }
     },
+    async explain(question, facts) {
+      try {
+        return await chat(explainInstructions, `Facts:\n${facts}\n\nQuestion:\n${question}`);
+      } catch {
+        return facts;
+      }
+    },
   };
 }
+
+const explainInstructions = [
+  "You explain figures the person can already see. You cannot approve, sign, or send money.",
+  "Use at most two short sentences.",
+  "Use only numbers that appear in the facts. Write them as digits with no commas.",
+  "If the facts do not answer the question, say you can only explain the figures on the screen.",
+  "Answer in Swahili when the question is in Swahili. Otherwise answer in English.",
+  "Never mention a PIN, a passphrase, or recovery words.",
+].join("\n");
 
 export function groundSentence(sentence: string, facts: string): string {
   const allowed = new Set(facts.match(/\d+/g) ?? []);

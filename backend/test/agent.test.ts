@@ -17,6 +17,9 @@ const llm: Llm = {
   async describeChanges() {
     return "The model tried to say you spent 999999.";
   },
+  async explain(_question, facts) {
+    return facts;
+  },
 };
 const app = buildApp({
   db,
