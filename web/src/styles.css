@@ -804,6 +804,51 @@ details.more p + p { margin-top: 6px; }
   .how li { grid-template-columns: 1fr; }
 }
 
+.guide-launch {
+  position: fixed;
+  z-index: 6;
+  right: 16px;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  min-height: 52px;
+  padding: 0 16px 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 700;
+  box-shadow: var(--shadow);
+}
+.guide-launch[aria-expanded="true"] { background: var(--ink-2); }
+.guide-panel {
+  position: fixed;
+  z-index: 6;
+  right: 16px;
+  left: 16px;
+  bottom: calc(148px + env(safe-area-inset-bottom));
+  width: auto;
+  max-height: min(70vh, 520px);
+  overflow: auto;
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--r-l);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+@media (min-width: 900px) {
+  .guide-launch { bottom: 24px; }
+  .guide-panel {
+    left: auto;
+    width: min(380px, calc(100% - 48px));
+    bottom: 88px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation: none !important;

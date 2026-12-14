@@ -8,6 +8,7 @@ import { DEMO_KES_PER_TUSD } from "../lib/money";
 import { useOnline, useProfile, type Help } from "../state/profile";
 import { Speak, SignClip } from "./Access";
 import { HideBalances } from "./Money";
+import { Guide } from "./Guide";
 import { Mark } from "./ui";
 
 const HELP: Array<{ id: Help; label: string; Icon: typeof Type }> = [
@@ -131,6 +132,7 @@ export function Frame({ children, wide = false }: { children: ReactNode; wide?: 
         <RateNote />
       </main>
       <BottomNav intent={profile.intent} />
+      <Guide />
     </div>
   );
 }
