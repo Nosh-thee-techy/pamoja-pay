@@ -63,3 +63,17 @@ Stage 2 needs `off-chain/.env.local` (`FEE_ADDRESS`, `ADMIN`, `DEMETER_API_KEY`,
 ## Stage 6 — frontend
 
 `web/` is already on main at `923fb85`. `spec/frontend.md` is not in the repo. Do not rebuild it unless a gap remains after the earlier stages.
+
+## Monday — web served from the app, interface rebuilt
+
+The Fly address answered only API paths, so a browser got a 404 at /. The image now builds web/ and the server returns it. The API is also reachable under /api, which is what the web client calls.
+
+| Commit | Change | How to check |
+| --- | --- | --- |
+| `04c925e` | Server returns the web app; API also under `/api` | `npm test` in `backend` (57 passed, live file skipped). Live: `/goals` with a browser Accept returns HTML, `/api/me` returns 401 JSON, `/health` returns ok |
+| `0579298` | Month names, payment dates, latest-first order, bar lengths | `npm test` in `web` (20 passed) |
+| `0d28d0b` | Every screen rebuilt on one stylesheet and shared components | `npm run build` and `npm test` in `web`; open the live address at a 390px width |
+
+Checked after the deploy of `0d28d0b`: `/health` 200, `/api/me` 401 JSON, `/goals` 200 HTML. Sign-up, home, pay review, simulated pay, recovery check and pay link were walked through in a headless browser at 390px with no sideways scroll on any screen.
+
+The live site still runs on mock data. That is stated in the strip at the top of each signed-in screen. Nothing in this section changes the blocked items above.
