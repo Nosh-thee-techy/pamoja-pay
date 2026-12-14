@@ -131,8 +131,8 @@ export function Frame({ children, wide = false }: { children: ReactNode; wide?: 
         {children}
         <RateNote />
       </main>
-      <BottomNav intent={profile.intent} />
       <Guide />
+      <BottomNav intent={profile.intent} />
     </div>
   );
 }

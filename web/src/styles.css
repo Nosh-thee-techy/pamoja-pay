@@ -849,6 +849,29 @@ details.more p + p { margin-top: 6px; }
   }
 }
 
+/* The ask control sits in the page, above the tab bar, so a payment
+   amount is never tucked under the button. */
+@media (max-width: 899px) {
+  .shell {
+    height: 100dvh;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    overflow: hidden;
+  }
+  .screen {
+    overflow: auto;
+    padding-bottom: 24px;
+  }
+  .guide {
+    display: flex;
+    justify-content: flex-end;
+    padding: 0 16px 8px;
+    background: var(--paper);
+  }
+  .guide-launch { position: static; }
+  .tabbar { position: static; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation: none !important;
